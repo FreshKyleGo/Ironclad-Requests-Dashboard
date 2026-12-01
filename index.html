@@ -195,7 +195,7 @@ const FORMS = [
     filters: [
       { field: "Category", label: "Category" },
       { field: "Country", label: "Country" },
-      { field: "Status", label: "Status" },
+      { field: "Status", label: "Status", multi: true },
     ],
   },
   {
@@ -209,7 +209,7 @@ const FORMS = [
     filters: [
       { field: "Impact", label: "Impact", display: v => v.split(" (")[0] },
       { field: "Country", label: "Country" },
-      { field: "Status", label: "Status" },
+      { field: "Status", label: "Status", multi: true },
     ],
   },
   {
@@ -222,7 +222,7 @@ const FORMS = [
     breakdown: { field: "Format", label: "Format", display: v => v.split(" (")[0] },
     filters: [
       { field: "Format", label: "Format", display: v => v.split(" (")[0] },
-      { field: "Status", label: "Status" },
+      { field: "Status", label: "Status", multi: true },
     ],
   },
   {
@@ -237,7 +237,7 @@ const FORMS = [
       { field: "Permission Profile", label: "Permission Profile" },
       { field: "Market", label: "Market" },
       { field: "Department", label: "Department" },
-      { field: "Status", label: "Status" },
+      { field: "Status", label: "Status", multi: true },
     ],
   },
 ];
@@ -401,6 +401,34 @@ function dd(field, label, options, show = v => v) {
   </select>`;
 }
 
+function multiLabel(f, sel) {
+  const show = f.display || (v => v);
+  if (!sel || !sel.length) return "All " + f.label;
+  return sel.length === 1 ? show(sel[0]) : sel.length + " " + f.label + " selected";
+}
+
+function multiDropdown(f, values) {
+  const sel = filterState[f.field] || [];
+  const show = f.display || (v => v);
+  return `
+    <div class="relative" data-multi="${esc(f.field)}">
+      <button type="button" data-toggle="${esc(f.field)}"
+        class="${SELECT} flex items-center gap-3 min-w-[180px] justify-between">
+        <span data-label>${esc(multiLabel(f, sel))}</span>
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div data-panel class="hidden absolute z-50 mt-2 min-w-[220px] bg-white rounded-xl shadow-lg border border-slate-200 p-2">
+        ${values.map(v => `
+          <label class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-50 cursor-pointer text-xs font-bold uppercase tracking-wider text-slate-700">
+            <input type="checkbox" data-field="${esc(f.field)}" value="${esc(v)}" ${sel.includes(v) ? "checked" : ""} class="accent-[#91c13e] w-4 h-4" />
+            <span>${esc(show(v))}</span>
+          </label>`).join("")}
+        <button type="button" data-clear="${esc(f.field)}"
+          class="w-full mt-1 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-rose-600 hover:bg-rose-50 rounded-lg">Clear</button>
+      </div>
+    </div>`;
+}
+
 function renderFilters() {
   const form = currentForm();
   const base = rowsFor();
@@ -414,7 +442,7 @@ function renderFilters() {
   $("dyn").innerHTML = dates;
   $("tableFilters").innerHTML = form.filters.map(f => {
     const values = [...new Set(base.map(r => norm(val(r, f.field))).filter(Boolean))].sort();
-    return dd(f.field, f.label, values, f.display);
+    return f.multi ? multiDropdown(f, values) : dd(f.field, f.label, values, f.display);
   }).join("");
 }
 
@@ -426,7 +454,11 @@ function applyFilters() {
   let list = base;
   for (const f of form.filters) {
     const s = filterState[f.field];
-    if (s) list = list.filter(r => norm(val(r, f.field)) === s);
+    if (f.multi) {
+      if (s && s.length) list = list.filter(r => s.includes(norm(val(r, f.field))));
+    } else if (s) {
+      list = list.filter(r => norm(val(r, f.field)) === s);
+    }
   }
   if (filterState.year) list = list.filter(r => createdOf(r)?.getFullYear() === +filterState.year);
   if (filterState.quarter) list = list.filter(r => { const d = createdOf(r); return d && ("Q" + (Math.floor(d.getMonth() / 3) + 1)) === filterState.quarter; });
@@ -720,11 +752,46 @@ $("sort").addEventListener("change", e => {
 });
 
 const onFilterChange = e => {
-  const field = e.target.dataset.field;
-  if (field) { filterState[field] = e.target.value; render(); }
+  const t = e.target;
+  const field = t.dataset.field;
+  if (!field) return;
+  if (t.type === "checkbox") {
+    const set = new Set(filterState[field] || []);
+    if (t.checked) set.add(t.value); else set.delete(t.value);
+    filterState[field] = [...set];
+    const f = currentForm().filters.find(x => x.field === field);
+    $("tableFilters").querySelector(`[data-multi="${field}"] [data-label]`).textContent = multiLabel(f, filterState[field]);
+  } else {
+    filterState[field] = t.value;
+  }
+  render();
 };
 $("dyn").addEventListener("change", onFilterChange);
 $("tableFilters").addEventListener("change", onFilterChange);
+
+// Open/close the checkbox panels; clicking outside closes them
+$("tableFilters").addEventListener("click", e => {
+  const toggle = e.target.closest("[data-toggle]");
+  if (toggle) {
+    const panel = toggle.parentElement.querySelector("[data-panel]");
+    const wasOpen = !panel.classList.contains("hidden");
+    document.querySelectorAll("[data-panel]").forEach(p => p.classList.add("hidden"));
+    if (!wasOpen) panel.classList.remove("hidden");
+    return;
+  }
+  const clear = e.target.closest("[data-clear]");
+  if (clear) {
+    const field = clear.dataset.clear;
+    filterState[field] = [];
+    $("tableFilters").querySelectorAll(`input[data-field="${field}"]`).forEach(i => { i.checked = false; });
+    const f = currentForm().filters.find(x => x.field === field);
+    $("tableFilters").querySelector(`[data-multi="${field}"] [data-label]`).textContent = multiLabel(f, []);
+    render();
+  }
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-multi]")) document.querySelectorAll("[data-panel]").forEach(p => p.classList.add("hidden"));
+});
 
 $("clear").addEventListener("click", () => {
   filterState = {};
