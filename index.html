@@ -740,7 +740,7 @@ function detailHtml(r, form) {
 
 function renderTable(list, form) {
   const cols = form.columns || defaultColumns(form);
-  const center = c => (c.tag || c.badge || c.link) ? "text-center" : "";
+  const center = c => (c.tag || c.badge || c.link || c.muted) ? "text-center" : "";
   $("thead").innerHTML = `<tr class="border-b border-slate-100 bg-slate-50/50 text-slate-400 font-bold uppercase text-[10px] tracking-widest">${
     cols.map(c => `
       <th data-key="${esc(c.key)}" class="${c.key === "key" ? "py-4 px-6" : "py-4 px-4"} cursor-pointer select-none hover:text-[#062115] ${sortKey === c.key ? "text-[#062115]" : ""}">
