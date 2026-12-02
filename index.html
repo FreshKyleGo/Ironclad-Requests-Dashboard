@@ -244,6 +244,20 @@ const FORMS = [
       { field: "Status", label: "Status", multi: true },
     ],
   },
+  {
+    type: "Ironclad Template Requests (2027 Roadmap)",
+    label: "Ironclad Template Requests (2027 Roadmap)",
+    title: "2027 Roadmap Templates",
+    csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRh15oZu-4m53loU9MGIhsF3ASG0SbU64sPP0EfqIMPMySDjrqJcSmLeFjV5GPrW93t82OAHa9a7qVf/pub?gid=1059997673&single=true&output=csv",
+    intake: "#",
+    extras: ["Template Type", "Ironclad Administrator"],
+    detail: ["Market Comment", "Ironclad Team Comment"],
+    breakdown: { field: "Template Type", label: "Template Type" },
+    filters: [
+      { field: "Template Type", label: "Template Type" },
+      { field: "Status", label: "Status", multi: true },
+    ],
+  },
 ];
 
 // ---- CONSTANTS ------------------------------------------------------------
@@ -710,11 +724,11 @@ function openModal(r) {
     <dl class="grid grid-cols-2 gap-3 text-sm mt-5">
       ${items.map(([k, v]) => `<div><dt class="text-[10px] uppercase font-bold tracking-wider text-slate-400">${esc(k)}</dt><dd class="text-slate-700">${esc(v)}</dd></div>`).join("")}
     </dl>
-    ${val(r, "Description") ? `
+    ${(currentForm().detail || ["Description"]).filter(k => val(r, k)).map(k => `
       <div class="mt-5">
-        <h3 class="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1">Description</h3>
-        <p class="whitespace-pre-wrap text-sm text-slate-700 bg-slate-50 rounded-lg p-3 max-h-72 overflow-y-auto">${esc(val(r, "Description"))}</p>
-      </div>` : ""}
+        <h3 class="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1">${esc(k)}</h3>
+        <p class="whitespace-pre-wrap text-sm text-slate-700 bg-slate-50 rounded-lg p-3 max-h-72 overflow-y-auto">${esc(val(r, k))}</p>
+      </div>`).join("")}
     <a href="${JIRA_BROWSE}${encodeURIComponent(keyOf(r))}" target="_blank" rel="noopener"
        class="inline-block mt-5 text-sm font-bold text-[#062115] underline">Open in Jira ↗</a>`;
 
