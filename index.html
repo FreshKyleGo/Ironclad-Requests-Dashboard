@@ -252,6 +252,13 @@ const FORMS = [
     intake: "#",
     extras: ["Template Type", "Ironclad Administrator"],
     detail: ["Market Comment", "Ironclad Team Comment"],
+    columns: [
+      { key: "key", label: "Issue Key" },
+      { key: "summary", label: "Market:" },
+      { key: "Template Name", label: "Template Name:" },
+      { key: "Template Type", label: "Template Type:", tag: true },
+      { key: "Link to Document", label: "Link to Document:", link: true },
+    ],
     breakdown: { field: "Template Type", label: "Template Type" },
     filters: [
       { field: "Template Type", label: "Template Type" },
@@ -680,29 +687,48 @@ function renderDonut(list) {
 }
 
 // ---- TABLE ----------------------------------------------------------------
-function renderTable(list, form) {
-  const cols = [
-    { key: "key", label: "Issue Key", th: "py-4 px-6 w-32", center: false },
-    { key: "summary", label: "Summary", th: "py-4 px-4", center: false },
-    { key: "reporter", label: "Reporter", th: "py-4 px-4 w-44", center: false },
-    { key: "status", label: "Status", th: "py-4 px-4 w-32", center: true },
-    ...form.extras.map(k => ({ key: k, label: k.replace(":", ""), th: "py-4 px-4 w-36", center: true })),
+function defaultColumns(form) {
+  return [
+    { key: "key", label: "Issue Key" },
+    { key: "summary", label: "Summary" },
+    { key: "reporter", label: "Reporter" },
+    { key: "status", label: "Status", badge: true },
+    ...form.extras.map(k => ({ key: k, label: k.replace(":", ""), tag: true })),
   ];
+}
+
+function cellHtml(c, r) {
+  if (c.key === "key") return `<div class="flex items-center gap-1.5">${CHEVRON}<span>${esc(keyOf(r))}</span></div>`;
+  if (c.key === "summary") return esc(summaryOf(r));
+  if (c.key === "reporter") return esc(val(r, "Reporter"));
+  if (c.badge) return statusBadge(val(r, c.key));
+  if (c.link) {
+    const u = val(r, c.key);
+    return u
+      ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="inline-block px-2.5 py-1 text-[9px] font-black uppercase tracking-wider rounded-lg border bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100">Open ↗</a>`
+      : `<span class="text-slate-400">—</span>`;
+  }
+  if (c.tag) return tagCell(norm(val(r, c.key)), c.key);
+  return esc(norm(val(r, c.key)));
+}
+
+function renderTable(list, form) {
+  const cols = form.columns || defaultColumns(form);
+  const center = c => (c.tag || c.badge || c.link) ? "text-center" : "";
   $("thead").innerHTML = `<tr class="border-b border-slate-100 bg-slate-50/50 text-slate-400 font-bold uppercase text-[10px] tracking-widest">${
     cols.map(c => `
-      <th data-key="${esc(c.key)}" class="${c.th} cursor-pointer select-none hover:text-[#062115] ${sortKey === c.key ? "text-[#062115]" : ""}">
-        <div class="flex items-center gap-1 ${c.center ? "justify-center" : ""}">${esc(c.label)} ${ARROWS}</div>
+      <th data-key="${esc(c.key)}" class="${c.key === "key" ? "py-4 px-6" : "py-4 px-4"} cursor-pointer select-none hover:text-[#062115] ${sortKey === c.key ? "text-[#062115]" : ""}">
+        <div class="flex items-center gap-1 ${center(c) ? "justify-center" : ""}">${esc(c.label)} ${ARROWS}</div>
       </th>`).join("")}</tr>`;
 
   $("tbody").innerHTML = list.length ? list.map((r, i) => `
     <tr data-i="${i}" class="cursor-pointer hover:bg-slate-50/40 transition-colors">
-      <td class="py-4 px-6 font-bold text-slate-800 text-xs tracking-wider whitespace-nowrap">
-        <div class="flex items-center gap-1.5">${CHEVRON}<span>${esc(keyOf(r))}</span></div>
-      </td>
-      <td class="py-4 px-4 text-xs font-bold text-slate-700 max-w-sm truncate">${esc(summaryOf(r))}</td>
-      <td class="py-4 px-4 text-xs text-slate-500 font-semibold">${esc(val(r, "Reporter"))}</td>
-      <td class="py-4 px-4 text-center">${statusBadge(val(r, "Status"))}</td>
-      ${form.extras.map(k => `<td class="py-4 px-4 text-center">${tagCell(norm(val(r, k)), k)}</td>`).join("")}
+      ${cols.map(c => {
+        const base = c.key === "key" ? "px-6 font-bold text-slate-800 text-xs tracking-wider whitespace-nowrap"
+          : c.key === "summary" ? "px-4 text-xs font-bold text-slate-700 max-w-sm truncate"
+          : "px-4 text-xs text-slate-600";
+        return `<td class="py-4 ${base} ${center(c)}">${cellHtml(c, r)}</td>`;
+      }).join("")}
     </tr>`).join("")
   : `<tr><td colspan="${cols.length}" class="px-6 py-10 text-center text-xs font-bold uppercase tracking-wider text-slate-400">No requests match these filters</td></tr>`;
 }
@@ -724,10 +750,10 @@ function openModal(r) {
     <dl class="grid grid-cols-2 gap-3 text-sm mt-5">
       ${items.map(([k, v]) => `<div><dt class="text-[10px] uppercase font-bold tracking-wider text-slate-400">${esc(k)}</dt><dd class="text-slate-700">${esc(v)}</dd></div>`).join("")}
     </dl>
-    ${(currentForm().detail || ["Description"]).filter(k => val(r, k)).map(k => `
+    ${(currentForm().detail || ["Description"]).filter(k => currentForm().detail || val(r, k)).map(k => `
       <div class="mt-5">
         <h3 class="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1">${esc(k)}</h3>
-        <p class="whitespace-pre-wrap text-sm text-slate-700 bg-slate-50 rounded-lg p-3 max-h-72 overflow-y-auto">${esc(val(r, k))}</p>
+        <p class="whitespace-pre-wrap text-sm text-slate-700 bg-slate-50 rounded-lg p-3 max-h-72 overflow-y-auto">${esc(val(r, k) || "—")}</p>
       </div>`).join("")}
     <a href="${JIRA_BROWSE}${encodeURIComponent(keyOf(r))}" target="_blank" rel="noopener"
        class="inline-block mt-5 text-sm font-bold text-[#062115] underline">Open in Jira ↗</a>`;
@@ -831,6 +857,7 @@ $("tabs").addEventListener("click", e => {
 });
 
 $("tbody").addEventListener("click", e => {
+  if (e.target.closest("a")) return;
   const tr = e.target.closest("tr[data-i]");
   if (tr) openModal(visible[+tr.dataset.i]);
 });
