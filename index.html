@@ -258,7 +258,8 @@ const FORMS = [
       { key: "Template Name", label: "Template Name:" },
       { key: "Template Type", label: "Template Type:", tag: true },
       { key: "Link to Document", label: "Link to Document:", link: true },
-      { key: "Ironclad Administrator", label: "Ironclad Administrator", tag: true },
+      { key: "Ironclad Administrator", label: "Ironclad Administrator", muted: true },
+      { key: "Status", label: "Status", badge: true },
     ],
     breakdown: { field: "Template Type", label: "Template Type" },
     filters: [
@@ -704,7 +705,7 @@ function cellHtml(c, r) {
   if (c.key === "key") return `<div class="flex items-center gap-1.5">${expandedKey === keyOf(r) ? CHEVRON_OPEN : CHEVRON}<span>${esc(keyOf(r))}</span></div>`;
   if (c.key === "summary") return esc(summaryOf(r));
   if (c.key === "reporter") return esc(val(r, "Reporter"));
-  if (c.badge) return statusBadge(val(r, c.key));
+  if (c.badge) return statusBadge(val(r, "Status"));
   if (c.link) {
     const u = val(r, c.key);
     return u
@@ -718,7 +719,6 @@ function cellHtml(c, r) {
 function detailHtml(r, form) {
   const facts = [
     ["Assignee", val(r, "Assignee")],
-    ["Status", val(r, "Status")],
     ["Reporter", val(r, "Reporter")],
     ["Created", fmtDate(val(r, "Created"))],
     ...form.extras.map(k => [k.replace(":", ""), norm(val(r, k))]),
@@ -753,7 +753,7 @@ function renderTable(list, form) {
       <tr data-i="${i}" class="cursor-pointer hover:bg-slate-50/40 transition-colors ${isOpen ? "bg-slate-50/30" : ""}">
         ${cols.map(c => {
           const base = c.key === "key" ? "px-6 font-bold text-slate-800 text-xs tracking-wider whitespace-nowrap"
-            : c.key === "reporter" ? "px-4 text-xs text-slate-500 font-semibold"
+            : (c.key === "reporter" || c.muted) ? "px-4 text-xs text-slate-500 font-semibold"
             : (c.tag || c.badge || c.link) ? "px-4 text-xs"
             : "px-4 text-xs font-bold text-slate-700 max-w-sm truncate";
           return `<td class="py-4 ${base} ${center(c)}">${cellHtml(c, r)}</td>`;
