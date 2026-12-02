@@ -263,6 +263,7 @@ const FORMS = [
     ],
     breakdown: { field: "Template Type", label: "Template Type" },
     filters: [
+      { field: "Market", label: "Market", value: r => summaryOf(r) },
       { field: "Template Type", label: "Template Type" },
       { field: "Status", label: "Status", multi: true },
     ],
@@ -430,6 +431,10 @@ function dd(field, label, options, show = v => v) {
   </select>`;
 }
 
+function fieldValue(r, f) {
+  return f.value ? f.value(r) : val(r, f.field);
+}
+
 function multiLabel(f, sel) {
   const show = f.display || (v => v);
   if (!sel || !sel.length) return "All " + f.label;
@@ -470,7 +475,7 @@ function renderFilters() {
   }
   $("dyn").innerHTML = dates;
   $("tableFilters").innerHTML = form.filters.map(f => {
-    const values = [...new Set(base.map(r => norm(val(r, f.field))).filter(Boolean))].sort();
+    const values = [...new Set(base.map(r => norm(fieldValue(r, f))).filter(Boolean))].sort();
     return f.multi ? multiDropdown(f, values) : dd(f.field, f.label, values, f.display);
   }).join("");
 }
@@ -484,9 +489,9 @@ function applyFilters() {
   for (const f of form.filters) {
     const s = filterState[f.field];
     if (f.multi) {
-      if (s && s.length) list = list.filter(r => s.includes(norm(val(r, f.field))));
+      if (s && s.length) list = list.filter(r => s.includes(norm(fieldValue(r, f))));
     } else if (s) {
-      list = list.filter(r => norm(val(r, f.field)) === s);
+      list = list.filter(r => norm(fieldValue(r, f)) === s);
     }
   }
   if (filterState.year) list = list.filter(r => createdOf(r)?.getFullYear() === +filterState.year);
